@@ -2,6 +2,10 @@
 
 Una tastiera di carta a grandezza reale, il telefono che guarda le dita, il suono in cuffia.
 
+## Con la tastiera del computer
+Scegli «Tastiera del computer» in alto. La fila bassa (Z, X, C...) è la mano sinistra dal Do sotto il Do centrale, la fila alta (Q, W, E...) è la destra dal Do centrale. I tasti neri sono nella fila sopra, la barra spaziatrice è il pedale. Con Chrome ed Edge le lettere seguono la disposizione impostata in Windows.
+Insegna note, ritmo e dita, ma non le distanze di un piano vero: per quelle c'è la tastiera di carta.
+
 ## Tutto dal telefono
 Apri https://paol01.github.io/piano-da-scrivania/ con Chrome sul telefono e tienilo in orizzontale di fronte a te, oltre la tastiera, con lo schermo verso di te. Le immagini restano sul telefono.
 
@@ -25,4 +29,4 @@ La carta non ha peso né corsa: insegna note, lettura, ritmo, diteggiatura e dis
 `npm install`, poi `node build.mjs` ricrea il file in `dist/`. Prove: `node --test test/core.test.mjs test/lessons.test.mjs`.
 `assets/hand_landmarker.task` è il modello MediaPipe Hand Landmarker di Google.
 
-Suoni: Salamander Grand Piano V3 di Alexander Holm, CC BY 3.0, accorciati e convertiti in mono. Riconoscimento delle mani: MediaPipe, Apache 2.0.
+Suoni: Salamander Grand Piano V3 di Alexander Holm, CC BY 3.0, accorciati e convertiti in mono. Riconoscimento delle mani: MediaPipe, Apache 2.0. Caratteri: Gabarito e Atkinson Hyperlegible Next, SIL OFL 1.1.

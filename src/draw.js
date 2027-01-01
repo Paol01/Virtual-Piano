@@ -20,13 +20,18 @@ export function sheets(layout, names) {
   return out.join('');
 }
 
+/** state.next: midi -> { finger, hand }; state.letters: midi -> lettera del computer */
 export function screenKeys(layout, state, H = 78) {
-  const body = [...layout.keys].sort((a, b) => a.black - b.black).map(k => {
-    const n = state.next.get(k.midi), cls = `k ${k.black ? 'b' : 'w'}${n !== undefined ? ' next' : ''}${state.on.has(k.midi) ? ' on' : ''}`, cx = r((k.x0 + k.x1) / 2);
-    return `<rect class="${cls}" data-midi="${k.midi}" x="${r(k.x0)}" y="0" width="${r(k.x1 - k.x0)}" height="${r(k.black ? H * 0.55 : H)}"/>`
-      + (k.black ? '' : `<text x="${cx}" y="${r(H - 3)}">${NAMES[k.midi % 12]}</text>`) + (n ? `<text class="f ${k.black ? 'fb' : ''}" x="${cx}" y="${r(k.black ? H * 0.55 - 5 : H - 13)}">${n}</text>` : '');
-  }).join('');
-  return `<svg viewBox="0 0 ${layout.width} ${r(H)}" preserveAspectRatio="none">${body}</svg>`;
+  const bh = H * 0.56, low = H - bh, out = [];
+  for (const k of [...layout.keys].sort((a, b) => a.black - b.black)) {
+    const n = state.next.get(k.midi), on = state.on.has(k.midi), h = k.black ? bh : H, cx = r((k.x0 + k.x1) / 2), w = k.x1 - k.x0, letter = state.letters?.get(k.midi);
+    out.push(`<rect class="k ${k.black ? 'b' : 'w'}${n ? ' next' + n.hand : ''}${on ? ' on' : ''}" data-midi="${k.midi}" x="${r(k.x0 + 0.3)}" y="-4" width="${r(w - 0.6)}" height="${r(h + 4)}" rx="${k.black ? 1.4 : 2}"/>`);
+    const tight = n && letter && !k.black && low < 30, ly = k.black ? bh - 5 : H - 11; // poco spazio: lettera e dito affiancati
+    if (letter) out.push(`<text class="letter${k.black ? ' inv' : ''}" x="${r(cx - (tight ? 5 : 0))}" y="${r(ly)}">${letter.replace(/[&<>]/g, c => `&#${c.charCodeAt(0)};`)}</text>`);
+    if (!k.black) out.push(`<text class="name" x="${cx}" y="${r(H - 3.6)}">${NAMES[k.midi % 12]}</text>`);
+    if (n) { const y = k.black ? bh - 19 : tight ? H - 14 : bh + Math.min(6, low * 0.2), dx = r(cx + (tight ? 5 : 0)); out.push(`<circle class="dot" cx="${dx}" cy="${r(y)}" r="5"/><text class="finger" x="${dx}" y="${r(y + 2.6)}">${n.finger}</text>`); }
+  }
+  return `<svg viewBox="0 0 ${layout.width} ${r(H)}">${out.join('')}</svg>`;
 }
 
 // ---------- pentagramma ----------
@@ -35,25 +40,25 @@ const X = 92, BEAT = 46, HALF = 5;
 export const beatX = b => X + b * BEAT + Math.floor(b / 4) * 16;
 export function score(piece, marks) {
   const bars = piece.beats / 4, W = beatX(piece.beats) + 10, top = { R: 42, L: 128 }, s = [];
-  for (const h of ['R', 'L']) for (let i = 0; i < 5; i++) s.push(`<path d="M12 ${top[h] + i * 10}H${W}" stroke="#7d898b"/>`);
-  s.push(`<path d="M12 ${top.R}V${top.L + 40}" stroke="#151b1d" stroke-width="2"/>`);
+  for (const h of ['R', 'L']) for (let i = 0; i < 5; i++) s.push(`<path d="M12 ${top[h] + i * 10}H${W}" stroke="#9b8a95"/>`);
+  s.push(`<path d="M12 ${top.R}V${top.L + 40}" stroke="#26101f" stroke-width="2"/>`);
   s.push(`<g font-family="'Segoe UI Symbol','Noto Music','Noto Sans Symbols2',serif"><text x="18" y="${top.R + 36}" font-size="44">𝄞</text><text x="18" y="${top.L + 31}" font-size="36">𝄢</text></g>`);
   for (const h of ['R', 'L']) s.push(`<g font-size="23" font-weight="700" font-family="Georgia,serif"><text x="60" y="${top[h] + 18}">4</text><text x="60" y="${top[h] + 38}">4</text></g>`);
-  for (let b = 1; b <= bars; b++) { const x = beatX(b * 4) - 20 + (b === bars ? 20 : 0); s.push(`<path d="M${x} ${top.R}V${top.L + 40}" stroke="#151b1d" stroke-width="${b === bars ? 3 : 1}"/>`); }
+  for (let b = 1; b <= bars; b++) { const x = beatX(b * 4) - 20 + (b === bars ? 20 : 0); s.push(`<path d="M${x} ${top.R}V${top.L + 40}" stroke="#26101f" stroke-width="${b === bars ? 3 : 1}"/>`); }
   piece.notes.forEach((n, i) => {
     const pos = STEP[n.name[0]] + 7 * +n.name.at(-1), x = beatX(n.beat) + 8, t = top[n.hand];
     const y = n.hand === 'R' ? t + 40 - (pos - 30) * HALF : t + 40 - (pos - 18) * HALF; // riga bassa: Mi4 / Sol2
-    const c = { ok: '#00796b', bad: '#a51c35', next: '#00796b' }[marks[i]] || '#151b1d';
-    for (let ly = t + 50; ly <= y; ly += 10) s.push(`<path d="M${x - 11} ${ly}h22" stroke="#151b1d"/>`);
-    for (let ly = t - 10; ly >= y; ly -= 10) s.push(`<path d="M${x - 11} ${ly}h22" stroke="#151b1d"/>`);
-    if (marks[i] === 'next') s.push(`<circle cx="${x}" cy="${y}" r="12" fill="#63c7b9" opacity=".55"/>`);
+    const c = { ok: '#1b8a63', bad: '#d1304b' }[marks[i]] || '#26101f';
+    for (let ly = t + 50; ly <= y; ly += 10) s.push(`<path d="M${x - 11} ${ly}h22" stroke="#26101f"/>`);
+    for (let ly = t - 10; ly >= y; ly -= 10) s.push(`<path d="M${x - 11} ${ly}h22" stroke="#26101f"/>`);
+    if (marks[i] === 'next') s.push(`<circle cx="${x}" cy="${y}" r="13" fill="${n.hand === 'R' ? '#ffb81c' : '#62c6ea'}"/>`);
     s.push(`<ellipse cx="${x}" cy="${y}" rx="6" ry="4.4" transform="rotate(-18 ${x} ${y})" fill="${n.dur >= 2 ? 'none' : c}" stroke="${c}" stroke-width="1.8"/>`);
     const upStem = y > t + 20;
     if (n.dur < 4) { const sx = upStem ? x + 5.6 : x - 5.6, ey = upStem ? y - 32 : y + 32; s.push(`<path d="M${sx} ${y}V${ey}${n.dur < 1 ? (upStem ? 'q2 8 8 12' : 'q2 -8 8 -12') : ''}" stroke="${c}" stroke-width="1.6" fill="none"/>`); }
     if (n.dur === 1.5 || n.dur === 3) s.push(`<circle cx="${x + 11}" cy="${y - 2}" r="2" fill="${c}"/>`);
     if (n.name[1] === '#') s.push(`<text x="${x - 20}" y="${y + 6}" font-size="18" fill="${c}">♯</text>`);
     const chord = piece.notes.filter(m => m.beat === n.beat && m.hand === n.hand), k = chord.indexOf(n);
-    s.push(`<text x="${x}" y="${n.hand === 'R' ? 12 + (chord.length - 1 - k) * 11 - (chord.length > 1 ? 2 : 0) : 190}" font-size="12" text-anchor="middle" fill="#536064">${n.finger}</text>`);
+    s.push(`<text x="${x}" y="${n.hand === 'R' ? 12 + (chord.length - 1 - k) * 11 - (chord.length > 1 ? 2 : 0) : 190}" font-size="13" font-weight="700" text-anchor="middle" fill="${n.hand === 'R' ? '#8a5a00' : '#0b6a8c'}">${n.finger}</text>`);
   });
-  return `<svg viewBox="0 0 ${W} 200" width="${W}" height="200" role="img" aria-label="Spartito della lezione"><rect id="cursor" x="-50" y="30" width="3" height="150" fill="#a51c35"/>${s.join('')}</svg>`;
+  return `<svg viewBox="0 0 ${W} 200" width="${W}" height="200" role="img" aria-label="Spartito della lezione"><rect id="cursor" x="-50" y="30" width="3" height="150" fill="#d1304b"/>${s.join('')}</svg>`;
 }

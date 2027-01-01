@@ -2,13 +2,14 @@ import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import { makeLayout, calibrate, TouchDetector, TIPS } from './core.js';
 import { LESSONS, compile, WaitRun, TimedRun } from './lessons.js';
 import { Piano, listenTaps } from './audio.js';
+import { ComputerKeyboard, KEY_MIDI, MIDI_KEY, drawKeyboard } from './keyboard.js';
 import { sheets, screenKeys, score, beatX } from './draw.js';
 
 const $ = id => document.getElementById(id), data = id => $(id).textContent;
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('pds.' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('pds.' + k, JSON.stringify(v)); } catch { } } };
 const video = $('video'), canvas = $('view'), g = canvas.getContext('2d');
 const piano = new Piano(JSON.parse(data('samples'))), det = new TouchDetector();
-const S = { layout: null, cal: null, corners: null, tab: 'print', mode: 'free', on: new Map(), next: new Map(), hands: [], drag: -1, run: null, piece: null, marks: [], events: [], stopMic: null };
+const S = { layout: null, cal: null, corners: null, tab: 'print', mode: 'free', on: new Map(), next: new Map(), hands: [], drag: -1, run: null, piece: null, marks: [], events: [], stopMic: null, source: 'pc', lesson: 0, letters: null, pressed: new Map() };
 window.__piano = { S, det, piano, loadModel, analyse: (...a) => analyse(...a), get view() { return view; }, straighten: (...a) => straighten(...a), recalibrate: () => recalibrate(), draw: () => draw(), cal: () => S.cal };
 
 function say(text, bad) { $('status').textContent = text; $('status').className = bad ? 'bad' : ''; }
@@ -28,9 +29,12 @@ function setOctaves(n) {
   S.layout = makeLayout(n === 4 ? 36 : 48, n);
   $('octaves').value = n; store.set('octaves', n);
   $('rigText').innerHTML = n === 4 ? 'Fotocamera a circa <b>50 cm</b> di altezza e <b>33 cm</b> oltre il bordo lontano della tastiera.' : 'Fotocamera a circa <b>40 cm</b> di altezza e <b>25 cm</b> oltre il bordo lontano della tastiera.';
-  recalibrate(); paintKeys();
+  recalibrate(); relabel();
 }
-function paintKeys() { $('keys').innerHTML = screenKeys(S.layout, S, (document.body.classList.contains('compact') ? $('keys').clientHeight - 5 || 100 : 120) * S.layout.width / ($('keys').clientWidth || 1400)); }
+function paintKeys() {
+  const box = $('keys'), w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
+  box.innerHTML = screenKeys(S.layout, S, h * S.layout.width / w); paintPc();
+}
 addEventListener('resize', fit);
 
 // ---------- suono e note ----------
@@ -39,7 +43,33 @@ function noteOn(midi, velocity, src) {
   piano.on(midi, velocity); judge(midi); paintKeys();
 }
 function noteOff(midi, src) { const n = S.on.get(midi); if (!n) return; n.delete(src); if (!n.size) { S.on.delete(midi); piano.off(midi); } paintKeys(); }
-function release() { det.reset(); for (const m of [...S.on.keys()]) piano.off(m); S.on.clear(); }
+function release() { det.reset(); S.pressed.clear(); for (const m of [...S.on.keys()]) piano.off(m); S.on.clear(); }
+
+// ---------- tastiera del computer ----------
+const kb = new ComputerKeyboard(store.get('layout'));
+function paintPc() { if (S.source === 'pc' && S.tab === 'play') $('pcview').innerHTML = drawKeyboard(kb, S, m => S.layout.keys.some(k => k.midi === m)); }
+function relabel() {
+  S.letters = S.source === 'pc' ? new Map(S.layout.keys.filter(k => MIDI_KEY.has(k.midi)).map(k => [k.midi, kb.label(MIDI_KEY.get(k.midi))])) : null;
+  const how = { rilevata: 'Tastiera rilevata', salvata: 'Tastiera', ipotesi: 'Tastiera (da confermare: premi qualche tasto)' }[kb.source];
+  $('pcinfo').textContent = `${how}: ${kb.name}, ${kb.iso ? 'formato europeo' : 'formato americano'}. Fila bassa per la sinistra, fila alta per la destra.` + (S.most > 2 ? ` Tasti sentiti insieme finora: ${S.most}.` : '');
+  paintKeys();
+}
+kb.detect().then(relabel); navigator.keyboard?.addEventListener?.('layoutchange', () => kb.detect().then(relabel));
+addEventListener('keydown', async e => {
+  if (S.source !== 'pc' || S.tab !== 'play' || e.ctrlKey || e.metaKey || e.altKey) return;
+  const midi = KEY_MIDI.get(e.code);
+  if (e.code === 'IntlBackslash' && !kb.sawIso) { kb.sawIso = true; relabel(); }
+  if (midi === undefined || !S.layout.keys.some(k => k.midi === midi)) return;
+  e.preventDefault(); if (e.repeat || S.pressed.has(e.code)) return;
+  if (kb.learn(e)) { store.set('layout', [...kb.labels]); relabel(); }
+  S.pressed.set(e.code, midi); if (S.pressed.size > (S.most || 2)) { S.most = S.pressed.size; relabel(); }
+  if (piano.ctx?.state !== 'running') await piano.wake();
+  if (S.pressed.has(e.code)) noteOn(midi, 0.7, e.code);
+});
+addEventListener('keyup', e => { const m = S.pressed.get(e.code); if (m === undefined) return; S.pressed.delete(e.code); noteOff(m, e.code); });
+addEventListener('blur', () => { for (const [c, m] of [...S.pressed]) { S.pressed.delete(c); noteOff(m, c); } });
+// Dopo un clic col mouse il pulsante non tiene il fuoco, così la barra spaziatrice resta il pedale
+addEventListener('click', e => { if (e.detail > 0) e.target.closest?.('button, input[type=checkbox]')?.blur(); });
 
 // ---------- telecamera ----------
 // Tutto il resto lavora sull'immagine già raddrizzata: qui si gira di 0, 90, 180 o 270 gradi e si specchia.
@@ -206,14 +236,14 @@ canvas.onpointerup = canvas.onpointercancel = () => { if (S.drag < 0) return; S.
 function draw() {
   const w = canvas.width, h = canvas.height, u = w / 1280;
   const image = () => { if (video.videoWidth) paint(g, video, video.videoWidth, video.videoHeight); };
-  g.fillStyle = '#0e1213'; g.fillRect(0, 0, w, h); image();
+  g.fillStyle = '#1d0a19'; g.fillRect(0, 0, w, h); image();
   if (!video.videoWidth) return;
   if (S.cal && S.tab !== 'camera') {
     const poly = k => { g.beginPath(); [[k.x0, k.y0], [k.x1, k.y0], [k.x1, k.y1], [k.x0, k.y1]].forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...S.cal.project(...p))); g.closePath(); };
     g.lineWidth = 1.5 * u;
     for (const k of S.layout.keys) {
       const on = S.on.has(k.midi), next = S.next.has(k.midi); if (S.tab !== 'align' && !on && !next) continue;
-      poly(k); if (on || next) { g.fillStyle = on ? '#dd5b70aa' : '#2fc2aa99'; g.fill(); } g.strokeStyle = k.black ? '#ffcf4d' : '#5ef0d8'; g.stroke();
+      poly(k); if (on || next) { g.fillStyle = on ? '#ffffffaa' : S.next.get(k.midi).hand === 'R' ? '#ffb81ccc' : '#62c6eacc'; g.fill(); } g.strokeStyle = k.black ? '#ffcf4d' : '#5ef0d8'; g.stroke();
     }
   }
   if (S.tab !== 'align') for (const hand of S.hands) TIPS.forEach(i => { const [x, y] = hand[i]; g.beginPath(); g.arc(x, y, 6 * u, 0, 7); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#151b1d'; g.stroke(); });
@@ -229,16 +259,16 @@ function draw() {
 
 // ---------- lezioni ----------
 const label = (id, t) => { $(id).textContent = $(id + '2').textContent = t; };
-const lesson = () => LESSONS[$('lesson').selectedIndex];
+const lesson = () => LESSONS[S.lesson];
 function fillLessons() {
-  const done = store.get('done', {}), i = Math.max(0, $('lesson').selectedIndex);
-  $('lesson').replaceChildren(...LESSONS.map((l, n) => new Option(`${n + 1}. ${l.title}${done[l.id] ? ` (fatta, ${done[l.id]}%)` : ''}`, l.id, false, n === i)));
+  const done = store.get('done', {});
+  $('lessons').innerHTML = LESSONS.map((l, n) => `<li><button data-id="${l.id}"${S.mode !== 'free' && n === S.lesson ? ' aria-current="true"' : ''}><span>${n + 1}</span>${l.title}${done[l.id] ? `<b aria-label="fatta, ${done[l.id]} per cento">${done[l.id]}%</b>` : ''}</button></li>`).join('');
+  $('freeBtn').toggleAttribute('aria-current', S.mode === 'free');
 }
 function loadLesson() {
   stop(); const l = lesson(); store.set('lesson', l.id);
-  $('goal').textContent = l.goal; $('tips').replaceChildren(...l.tips.map(t => Object.assign(document.createElement('li'), { textContent: t })));
   $('bpm').value = l.bpm; $('bpmOut').textContent = l.bpm + ' bpm';
-  $('hands').value = 'both'; $('hands').disabled = !(l.left && l.right); setPiece(); $('result').textContent = '';
+  $('hands').value = 'both'; $('hands').disabled = !(l.left && l.right);
 }
 function setPiece() {
   const l = lesson(), h = $('hands').value, p = compile(l);
@@ -246,7 +276,7 @@ function setPiece() {
   S.marks = []; S.next = new Map(); paintScore(); paintKeys();
 }
 function paintScore() { $('score').innerHTML = S.mode === 'free' ? '' : score(S.piece, S.marks); }
-function cue(step) { S.next = new Map((step?.notes || []).map(n => [n.midi, n.finger])); }
+function cue(step) { S.next = new Map((step?.notes || []).map(n => [n.midi, { finger: n.finger, hand: n.hand }])); }
 function follow(b) { const x = beatX(b), box = $('score'), k = (box.firstElementChild?.clientHeight || 200) / 200; box.scrollTo({ left: x * k - box.clientWidth * 0.35, behavior: 'smooth' }); $('cursor')?.setAttribute('x', x - 4); }
 function stop() {
   if (S.run?.timer) cancelAnimationFrame(S.run.timer);
@@ -262,17 +292,17 @@ function showStep() {
 function finish(pct, text) {
   const done = store.get('done', {}), l = lesson();
   if (pct >= 80 && $('hands').value === 'both') { done[l.id] = Math.max(pct, done[l.id] || 0); store.set('done', done); fillLessons(); }
-  stop(); $('result').textContent = text;
+  stop(); $('result').textContent = text; $('next').hidden = pct < 80 || S.lesson === LESSONS.length - 1;
 }
 async function go() {
   await piano.wake(); if (S.run) { stop(); setPiece(); return; }
-  setPiece(); $('result').textContent = ''; label('go', 'Ferma');
+  setPiece(); $('result').textContent = ''; $('next').hidden = true; label('go', 'Ferma');
   if (S.mode === 'wait') { S.run = { kind: 'wait', r: new WaitRun(S.piece) }; showStep(); } else runClock('tempo');
 }
 async function listen() { await piano.wake(); const was = S.run?.kind === 'listen'; stop(); setPiece(); if (!was) { label('listen', 'Ferma'); runClock('listen'); } }
 function runClock(kind) {
   const ms = 60000 / $('bpm').value, lead = kind === 'tempo' ? 4 : 0, start = performance.now() + 150 + lead * ms;
-  const run = S.run = { kind, start, ms, r: new TimedRun(S.piece, +$('bpm').value, +$('lat').value) };
+  const run = S.run = { kind, start, ms, r: new TimedRun(S.piece, +$('bpm').value, S.source === 'pc' ? 15 : +$('lat').value) };
   let beat = -lead - 1, i = 0; const offs = [];
   const tick = () => {
     if (S.run !== run) return;
@@ -297,24 +327,43 @@ function runClock(kind) {
 function judge(midi) {
   const run = S.run; if (!run || run.kind === 'listen') return;
   if (run.kind === 'wait') {
-    const a = run.r.press(midi); if (a === 'wrong') { $('result').textContent = 'Nota diversa: cerca il tasto verde.'; return; }
+    const a = run.r.press(midi); if (a === 'wrong') { $('result').textContent = 'Nota diversa: cerca il tasto colorato.'; return; }
     $('result').textContent = '';
     if (a === 'next') { showStep(); if (run.r.done) finish(run.r.score, `Arrivato in fondo con ${run.r.errors} ${run.r.errors === 1 ? 'nota sbagliata' : 'note sbagliate'}.` + (run.r.score >= 80 ? ' Ora prova «A tempo».' : ' Rifallo una volta, più piano.')); }
   } else if (run.r.press(midi, performance.now() - run.start)) { S.marks = run.r.state.map(x => x ? 'ok' : null); const x = $('cursor').getAttribute('x'); paintScore(); $('cursor').setAttribute('x', x); }
 }
 
 // ---------- interfaccia ----------
-const MODE = { free: 'Suona quello che vuoi. La tastiera qui sotto mostra cosa viene riconosciuto.', wait: 'Il tasto da suonare si accende in verde con il numero del dito. Si va avanti solo quando lo suoni.', tempo: 'Quattro colpi di metronomo, poi suoni a ritmo. Alla fine vedi quante note erano giuste.' };
-function setMode(m) { stop(); S.mode = m; store.set('mode', m); document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m)); $('modeText').textContent = MODE[m]; $('lessonBox').hidden = m === 'free'; setPiece(); $('result').textContent = ''; }
+const MODE = { free: 'Suona quello che vuoi: niente voti, niente metronomo.', wait: 'Il tasto da suonare si colora: giallo per la destra, azzurro per la sinistra. Il numero è il dito. Si va avanti solo quando lo suoni.', tempo: 'Quattro colpi di metronomo, poi suoni a ritmo. Alla fine vedi quante note erano giuste.' };
+function setMode(m) {
+  stop(); S.mode = m; store.set('mode', m); const l = lesson(), free = m === 'free';
+  document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
+  document.body.classList.toggle('free', free); $('modeText').textContent = MODE[m]; $('lessonBox').hidden = $('controls').hidden = free; $('next').hidden = true;
+  $('title').textContent = free ? 'Suona libero' : l.title; $('goal').textContent = free ? 'Prova i suoni e trova le note da solo.' : l.goal;
+  $('tips').innerHTML = (free ? [] : l.tips).map(t => `<li>${t}</li>`).join('');
+  fillLessons(); setPiece(); $('result').textContent = '';
+}
+function pick(i) { S.lesson = i; loadLesson(); setMode(S.mode === 'free' ? 'wait' : S.mode); document.body.classList.remove('menu'); }
+function setSource(src) {
+  S.source = src; store.set('source', src); document.body.classList.toggle('pcsrc', src === 'pc');
+  document.querySelectorAll('#source button').forEach(b => b.setAttribute('aria-pressed', b.dataset.source === src));
+  show(src === 'pc' || store.get('corners2.' + S.layout.octaves) ? 'play' : 'print'); relabel();
+}
+function preview() { $('preview').hidden = S.tab !== 'print'; if (S.tab === 'print') $('preview').innerHTML = sheets(S.layout, $('names').checked); }
+$('names').onchange = preview;
 function show(tab) {
   S.tab = tab; release(); if (tab !== 'play') stop();
   document.querySelectorAll('#tabs button').forEach(b => b.toggleAttribute('aria-current', b.dataset.tab === tab));
   document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== tab);
-  $('music').hidden = tab !== 'play'; document.body.classList.toggle('playing', tab === 'play'); document.body.classList.remove('menu'); paintKeys(); draw();
+  document.body.classList.toggle('playing', tab === 'play'); preview(); document.body.classList.remove('menu'); paintKeys(); draw();
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => show(b.dataset.tab));
+document.querySelectorAll('#source button').forEach(b => b.onclick = () => setSource(b.dataset.source));
+$('lessons').onclick = e => { const id = e.target.closest('button')?.dataset.id; if (id) pick(LESSONS.findIndex(l => l.id === id)); };
+$('next').onclick = () => pick(S.lesson + 1);
+$('freeBtn').onclick = () => { setMode('free'); document.body.classList.remove('menu'); };
 document.querySelectorAll('#mode button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
-$('octaves').onchange = e => { S.corners = null; setOctaves(+e.target.value); setPiece(); };
+$('octaves').onchange = e => { S.corners = null; setOctaves(+e.target.value); setPiece(); preview(); };
 $('print').onclick = () => { $('sheets').innerHTML = sheets(S.layout, $('names').checked); window.print(); };
 $('startCam').onclick = $('startCam2').onclick = startCamera;
 $('camSel').onchange = e => { store.set('camera', e.target.value); startCamera(); };
@@ -322,7 +371,7 @@ $('turnBtn').onclick = () => { view.manual = true; turn90(1); };
 $('flipBtn').onclick = () => { view.flip = !view.flip; store.set('flip2', view.flip); turn90(0); };
 $('resetCal').onclick = () => { S.corners = defaults(); store.set('corners2.' + S.layout.octaves, null); recalibrate(); draw(); };
 $('goPlay').onclick = () => show('play');
-$('lesson').onchange = loadLesson; $('hands').onchange = () => { stop(); setPiece(); };
+$('hands').onchange = () => { stop(); setPiece(); };
 const closeMenu = () => document.body.classList.remove('menu');
 $('go').onclick = $('go2').onclick = () => { closeMenu(); if (S.mode === 'free') setMode('wait'); go(); }; $('listen').onclick = $('listen2').onclick = () => { closeMenu(); if (S.mode === 'free') setMode('wait'); listen(); };
 $('menu').onclick = () => document.body.classList.toggle('menu'); $('view').addEventListener('click', closeMenu);
@@ -343,9 +392,9 @@ $('sustain').onchange = e => piano.setSustain(e.target.checked);
 addEventListener('keydown', e => { if (e.code === 'Space' && !/BUTTON|INPUT|SELECT|SUMMARY/.test(e.target.tagName)) { e.preventDefault(); piano.setSustain(true); } });
 addEventListener('keyup', e => { if (e.code === 'Space') piano.setSustain($('sustain').checked); });
 let mouse = null; const keyUp = () => { if (mouse !== null) { noteOff(mouse, 'mouse'); mouse = null; } };
-$('keys').onpointerdown = async e => { const m = e.target.dataset?.midi; if (!m) return; keyUp(); mouse = +m; await piano.wake(); if (mouse === +m) noteOn(+m, 0.7, 'mouse'); };
+$('keys').onpointerdown = $('pcview').onpointerdown = async e => { const m = e.target.closest?.('[data-midi]')?.dataset.midi; if (!m) return; keyUp(); mouse = +m; await piano.wake(); if (mouse === +m) noteOn(+m, 0.7, 'mouse'); };
 addEventListener('pointerup', keyUp); addEventListener('pointercancel', keyUp);
 
-setOctaves(store.get('octaves', 3)); fillLessons(); $('lesson').value = store.get('lesson', LESSONS[0].id); if ($('lesson').selectedIndex < 0) $('lesson').selectedIndex = 0;
-S.mode = store.get('mode', 'wait'); loadLesson(); setMode(S.mode); show(store.get('corners2.' + S.layout.octaves) ? 'play' : 'print');
+setOctaves(store.get('octaves', 3)); S.lesson = Math.max(0, LESSONS.findIndex(l => l.id === store.get('lesson')));
+loadLesson(); setMode(store.get('mode', 'wait')); setSource(phone ? 'cam' : store.get('source', 'pc'));
 fit();

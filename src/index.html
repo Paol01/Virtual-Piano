@@ -1,19 +1,35 @@
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Piano da scrivania</title>
+<meta name="theme-color" content="#4b2142"><title>Piano da scrivania</title>
 <style>/*CSS*/</style></head><body>
 <header>
   <h1>Piano da scrivania</h1>
-  <nav id="tabs">
+  <div class="seg" id="source" role="group" aria-label="Con cosa suoni"><button data-source="pc">Tastiera del computer</button><button data-source="cam">Tastiera di carta</button></div>
+  <nav id="tabs" aria-label="Preparazione">
     <button data-tab="print">1. Stampa</button><button data-tab="camera">2. Telecamera</button>
     <button data-tab="align">3. Allinea</button><button data-tab="play">4. Suona</button>
   </nav>
   <div id="status" role="status"></div>
 </header>
 <main>
+  <nav id="rail" aria-label="Lezioni">
+    <button data-mode="free" id="freeBtn">Suona libero</button>
+    <ol id="lessons"></ol>
+  </nav>
+  <section id="head">
+    <div><h2 id="title"></h2><p id="goal"></p></div>
+    <div id="controls">
+      <div class="seg" id="mode" role="group" aria-label="Come studiare"><button data-mode="wait">Aspetta me</button><button data-mode="tempo">A tempo</button></div>
+      <button id="go" class="primary">Inizia</button><button id="listen">Ascolta</button><button id="next" hidden>Prossima lezione</button>
+    </div>
+  </section>
+  <div id="bar"><button id="go2" class="primary">Inizia</button><button id="listen2">Ascolta</button><button id="menu">Menu</button></div>
+  <section id="music"><div id="score" tabindex="0" aria-label="Spartito"></div><p id="result" role="status"></p></section>
+  <section id="pc"><div id="pcview"></div><p id="pcinfo"></p></section>
   <section id="stage">
     <canvas id="view" width="1280" height="720"></canvas>
-    <div id="empty"><p class="pc-only">Qui vedrai la tastiera ripresa dal telefono.</p><p class="phone-only">Gira il telefono in orizzontale, poi accendi la fotocamera.</p><button id="startCam2" class="primary">Accendi la telecamera</button></div>
+    <div id="empty"><p class="pc-only">Qui vedrai la tastiera di carta.</p><p class="phone-only">Gira il telefono in orizzontale, poi accendi la fotocamera.</p><button id="startCam2" class="primary">Accendi la telecamera</button></div>
+    <div id="preview" aria-label="Anteprima dei fogli" hidden></div>
     <video id="video" playsinline muted></video>
   </section>
   <aside>
@@ -63,30 +79,26 @@
       <button id="resetCal">Rimetti i punti all’inizio</button> <button id="goPlay" class="primary">Fatto, suoniamo</button>
     </div>
     <div data-panel="play" hidden>
-      <div class="seg" id="mode"><button data-mode="free">Libero</button><button data-mode="wait">Aspetta me</button><button data-mode="tempo">A tempo</button></div>
+      <ul id="tips"></ul>
       <p id="modeText" class="note"></p>
-      <div id="lessonBox"><label>Lezione <select id="lesson"></select></label>
-        <p id="goal" class="goal"></p><ul id="tips"></ul>
-        <div class="row"><button id="go" class="primary">Inizia</button><button id="listen">Ascolta</button></div>
+      <div id="lessonBox">
         <label class="range">Velocità <input type="range" id="bpm" min="30" max="120"><output id="bpmOut"></output></label>
         <label>Mani <select id="hands"><option value="both">Tutte e due</option><option value="R">Solo destra</option><option value="L">Solo sinistra</option></select></label></div>
-      <details><summary>Regolazioni</summary>
+      <label class="check"><input type="checkbox" id="sustain"> Pedale sempre premuto</label>
+      <details class="cam-only"><summary>Regola il riconoscimento</summary>
         <label class="range">Sensibilità <input type="range" id="sens" min="0.5" max="1.8" step="0.05" value="1"><output id="sensOut"></output></label>
         <p class="note">Note che non partono: alzala. Note che partono da sole: abbassala.</p>
         <label class="check"><input type="checkbox" id="mic"> Conferma il tocco col microfono</label>
-        <select id="micSel" hidden></select>
+        <select id="micSel" aria-label="Microfono" hidden></select>
         <p class="note">Serve un microfono appoggiato al tavolo. Sente il colpo del dito e scarta i gesti a mezz’aria.</p>
         <label class="range">Ritardo <input type="range" id="lat" min="0" max="400" step="10" value="120"><output id="latOut"></output></label>
         <p class="note">Usato solo per il voto in «A tempo». Se a fine brano risulti sempre in ritardo, alzalo di quei millisecondi.</p>
-        <label class="check"><input type="checkbox" id="sustain"> Pedale di risonanza (anche barra spaziatrice)</label>
       </details>
-      <p id="perf" class="note"></p>
+      <p id="perf" class="note cam-only"></p>
+      <details><summary>Crediti</summary><p class="note">Suoni: Salamander Grand Piano di Alexander Holm, CC BY 3.0, accorciati e convertiti in mono. Riconoscimento mani: MediaPipe, Apache 2.0. Caratteri: Gabarito e Atkinson Hyperlegible Next, OFL. Le immagini della telecamera restano su questo dispositivo.</p></details>
     </div>
   </aside>
 </main>
-<div id="bar"><button id="go2" class="primary">Inizia</button><button id="listen2">Ascolta</button><button id="menu">Menu</button></div>
-<section id="music"><div id="score"></div><p id="result" role="status"></p></section>
 <section id="keys" aria-label="Tastiera sullo schermo"></section>
-<footer>Suoni: Salamander Grand Piano di Alexander Holm, CC BY 3.0, accorciati e convertiti in mono. Riconoscimento mani: MediaPipe, Apache 2.0. Le immagini restano su questo computer.</footer>
 <div id="sheets"></div>
 <!--DATA--><script>/*JS*/</script></body></html>

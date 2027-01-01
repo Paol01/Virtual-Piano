@@ -7,6 +7,6 @@ const samples = Object.fromEntries(readdirSync(root + 'samples').map(f => [toMid
 const tag = (id, type, body) => `<script id="${id}" type="${type}">${body}</script>\n`;
 const data = tag('samples', 'application/json', JSON.stringify(samples)) + tag('loader', 'application/json', JSON.stringify(read(mp + '.js', 'utf8')).replace(/</g, '\\u003c'))
   + tag('wasm', 'text/plain', gzipSync(read(mp + '.wasm'), { level: 9 }).toString('base64')) + tag('model', 'text/plain', read(root + 'assets/hand_landmarker.task', 'base64'));
-const html = read(root + 'src/index.html', 'utf8').replace('/*CSS*/', () => read(root + 'src/style.css', 'utf8')).replace('<!--DATA-->', () => data).replace('/*JS*/', () => js.replace(/<\/script/g, '<\\/script'));
+const html = read(root + 'src/index.html', 'utf8').replace('/*CSS*/', () => read(root + 'src/style.css', 'utf8').replace(/url\((\w+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${read(root + 'fonts/' + f, 'base64')})`)).replace('<!--DATA-->', () => data).replace('/*JS*/', () => js.replace(/<\/script/g, '<\\/script'));
 mkdirSync(root + 'dist', { recursive: true }); writeFileSync(root + 'dist/Piano da scrivania.html', html); writeFileSync(root + 'index.html', html); // index.html è la pagina pubblicata su GitHub Pages
  console.log((html.length / 1e6).toFixed(1) + ' MB');
