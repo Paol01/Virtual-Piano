@@ -7,7 +7,7 @@ Scegli «Tastiera del computer» in alto. La fila bassa (Z, X, C...) è la mano 
 Insegna note, ritmo e dita, ma non le distanze di un piano vero: per quelle c'è la tastiera di carta.
 
 ## Tutto dal telefono
-Apri https://paol01.github.io/piano-da-scrivania/ con Chrome sul telefono e tienilo in orizzontale di fronte a te, oltre la tastiera, con lo schermo verso di te. Le immagini restano sul telefono.
+Apri https://paol01.github.io/Virtual-Piano/ con Chrome sul telefono e tienilo in orizzontale di fronte a te, oltre la tastiera, con lo schermo verso di te. Le immagini restano sul telefono.
 
 ## Come si usa sul PC
 1. Apri `Piano da scrivania.html` con **Chrome o Edge** (doppio clic). Non serve installare nulla né internet.
