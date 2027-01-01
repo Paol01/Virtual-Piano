@@ -36,8 +36,9 @@ export class ComputerKeyboard {
     if (k('Semicolon') === ';') return 'inglese o americana';
     return 'non riconosciuta';
   }
-  /** Formato fisico: con Invio alto e tasto < accanto a Maiusc (ISO), oppure americano (ANSI). */
-  get iso() { return this.sawIso || this.label('Semicolon') !== ';'; }
+  /** Formato fisico: con Invio alto e tasto < accanto a Maiusc (ISO), oppure americano (ANSI, ù sopra Invio).
+   *  Il browser non lo dice: si parte da quello di Paolo (ANSI); il tasto < o il pulsante lo cambiano. */
+  iso = false;
 }
 
 const esc = t => t.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);

@@ -46,19 +46,21 @@ function noteOff(midi, src) { const n = S.on.get(midi); if (!n) return; n.delete
 function release() { det.reset(); S.pressed.clear(); for (const m of [...S.on.keys()]) piano.off(m); S.on.clear(); }
 
 // ---------- tastiera del computer ----------
-const kb = new ComputerKeyboard(store.get('layout'));
+const kb = new ComputerKeyboard(store.get('layout')); kb.iso = !!store.get('iso');
+function setIso(v) { kb.iso = v; store.set('iso', v); relabel(); paintPc(); }
+$('format').onclick = e => { setIso(!kb.iso); e.currentTarget.blur(); };
 function paintPc() { if (S.source === 'pc' && S.tab === 'play') $('pcview').innerHTML = drawKeyboard(kb, S, m => S.layout.keys.some(k => k.midi === m)); }
 function relabel() {
   S.letters = S.source === 'pc' ? new Map(S.layout.keys.filter(k => MIDI_KEY.has(k.midi)).map(k => [k.midi, kb.label(MIDI_KEY.get(k.midi))])) : null;
   const how = { rilevata: 'Tastiera rilevata', salvata: 'Tastiera', ipotesi: 'Tastiera (da confermare: premi qualche tasto)' }[kb.source];
-  $('pcinfo').textContent = `${how}: ${kb.name}, ${kb.iso ? 'formato europeo' : 'formato americano'}. Fila bassa per la sinistra, fila alta per la destra.` + (S.most > 2 ? ` Tasti sentiti insieme finora: ${S.most}.` : '');
+  $('pcinfo').textContent = `${how}: ${kb.name}, ${kb.iso ? 'Invio alto su due file' : 'Invio su una fila'}. Fila bassa per la sinistra, fila alta per la destra.` + (S.most > 2 ? ` Tasti sentiti insieme finora: ${S.most}.` : '');
   paintKeys();
 }
 kb.detect().then(relabel); navigator.keyboard?.addEventListener?.('layoutchange', () => kb.detect().then(relabel));
 addEventListener('keydown', async e => {
   if (S.source !== 'pc' || S.tab !== 'play' || e.ctrlKey || e.metaKey || e.altKey) return;
   const midi = KEY_MIDI.get(e.code);
-  if (e.code === 'IntlBackslash' && !kb.sawIso) { kb.sawIso = true; relabel(); }
+  if (e.code === 'IntlBackslash' && !kb.iso) setIso(true);
   if (midi === undefined || !S.layout.keys.some(k => k.midi === midi)) return;
   e.preventDefault(); if (e.repeat || S.pressed.has(e.code)) return;
   if (kb.learn(e)) { store.set('layout', [...kb.labels]); relabel(); }
