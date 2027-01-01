@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Piano da scrivania</title>
+<style>/*CSS*/</style></head><body>
+<header>
+  <h1>Piano da scrivania</h1>
+  <nav id="tabs">
+    <button data-tab="print">1. Stampa</button><button data-tab="camera">2. Telecamera</button>
+    <button data-tab="align">3. Allinea</button><button data-tab="play">4. Suona</button>
+  </nav>
+  <div id="status" role="status"></div>
+</header>
+<main>
+  <section id="stage">
+    <canvas id="view" width="1280" height="720"></canvas>
+    <div id="empty"><p class="pc-only">Qui vedrai la tastiera ripresa dal telefono.</p><p class="phone-only">Gira il telefono in orizzontale, poi accendi la fotocamera.</p><button id="startCam2" class="primary">Accendi la telecamera</button></div>
+    <video id="video" playsinline muted></video>
+  </section>
+  <aside>
+    <div data-panel="print">
+      <h2>Stampa la tastiera</h2>
+      <p>I tasti sono larghi come quelli di un piano vero, così le distanze che impari restano giuste.</p>
+      <label>Estensione <select id="octaves"><option value="3">3 ottave, 52 cm, 2 fogli (consigliata)</option><option value="4">4 ottave, 68 cm, 3 fogli</option></select></label>
+      <label class="check"><input type="checkbox" id="names" checked> Scrivi i nomi delle note sui tasti</label>
+      <button id="print" class="primary">Stampa i fogli A4</button>
+      <ol><li>Nella finestra di stampa scegli <b>orientamento orizzontale</b>, <b>scala 100%</b> e margini «Nessuno».</li>
+      <li>Controlla col righello che la riga in basso misuri <b>10 cm</b>.</li>
+      <li>Taglia lungo il bordo tratteggiato e unisci i fogli con lo scotch.</li>
+      <li>Fissa la tastiera al tavolo: se si sposta, va riallineata.</li></ol>
+      <p class="note">Le lezioni usano solo le 3 ottave centrali. Meno tasti inquadri, più la telecamera è precisa.</p>
+    </div>
+    <div data-panel="camera" hidden>
+      <div id="camOn" hidden><h2>Controlla l’immagine</h2>
+      <p><b>L’immagine deve essere come la vedi tu</b>: le tue mani in basso, la destra a destra, le scritte leggibili.</p>
+      <div class="row"><button id="turnBtn">Gira</button><button id="flipBtn">Specchia</button></div>
+      <p id="aim" class="info"></p>
+      <p class="note">«Gira» ruota di un quarto di giro: se è sottosopra premilo due volte. «Specchia» serve se le scritte sono a specchio.</p>
+      
+      <p id="perf2" class="info"></p>
+      </div>
+      <h2>Sistema il telefono</h2>
+      <svg viewBox="0 0 300 150" class="rig" role="img" aria-label="Telefono su una pila di libri, oltre la tastiera, inclinato verso il basso">
+        <line x1="5" y1="130" x2="295" y2="130"/><rect class="paper" x="125" y="126" width="75" height="4"/>
+        <g class="books"><rect x="12" y="112" width="58" height="17"/><rect x="16" y="93" width="52" height="18"/><rect x="11" y="74" width="60" height="18"/><rect x="15" y="56" width="54" height="17"/><rect x="12" y="38" width="58" height="17"/></g>
+        <rect class="phone" x="52" y="22" width="40" height="5" transform="rotate(-42 72 25)"/>
+        <path class="cone" d="M88 17 L122 125 L204 125 Z"/><text x="140" y="145">tastiera</text><text x="222" y="100">tu, qui</text><path class="hand" d="M290 112 Q235 95 196 112 l-8 13"/>
+        <text x="14" y="16">telefono</text>
+      </svg>
+      <ul><li class="pc-only">Metti il telefono <b>dalla parte opposta a te</b>, in orizzontale, con la fotocamera posteriore che guarda la tastiera.</li>
+      <li class="phone-only">Metti il telefono <b>dalla parte opposta a te</b>, in orizzontale, con lo <b>schermo rivolto verso di te</b>, inclinato in giù. Guarda la tastiera la fotocamera frontale, così vedi anche la lezione.</li>
+      <li id="rigText"></li>
+      <li>Senza treppiede: una pila di libri, il telefono che sporge dal bordo con sotto un oggetto che lo inclina, e un libro pesante sopra la metà senza fotocamera.</li>
+      <li>Luce forte e diffusa, senza ombre nette sulle mani.</li></ul>
+      <p class="pc-only">Per far vedere il telefono al PC: <b>Impostazioni di Windows, Bluetooth e dispositivi, Dispositivi mobili</b>, e attiva «Usa come fotocamera connessa».</p>
+      <button id="startCam" class="primary">Accendi la telecamera</button>
+      <button id="swapCam" class="phone-only">Cambia fotocamera</button>
+      <label>Telecamera <select id="camSel"><option>Prima accendila</option></select></label>
+    </div>
+    <div data-panel="align" hidden>
+      <h2>Allinea la tastiera</h2>
+      <p>Trascina i quattro punti sugli angoli con la stessa lettera stampata sul foglio. I tasti disegnati devono coincidere con quelli di carta.</p>
+      <p id="calInfo" class="info"></p>
+      <button id="resetCal">Rimetti i punti all’inizio</button> <button id="goPlay" class="primary">Fatto, suoniamo</button>
+    </div>
+    <div data-panel="play" hidden>
+      <div class="seg" id="mode"><button data-mode="free">Libero</button><button data-mode="wait">Aspetta me</button><button data-mode="tempo">A tempo</button></div>
+      <p id="modeText" class="note"></p>
+      <div id="lessonBox"><label>Lezione <select id="lesson"></select></label>
+        <p id="goal" class="goal"></p><ul id="tips"></ul>
+        <div class="row"><button id="go" class="primary">Inizia</button><button id="listen">Ascolta</button></div>
+        <label class="range">Velocità <input type="range" id="bpm" min="30" max="120"><output id="bpmOut"></output></label>
+        <label>Mani <select id="hands"><option value="both">Tutte e due</option><option value="R">Solo destra</option><option value="L">Solo sinistra</option></select></label></div>
+      <details><summary>Regolazioni</summary>
+        <label class="range">Sensibilità <input type="range" id="sens" min="0.5" max="1.8" step="0.05" value="1"><output id="sensOut"></output></label>
+        <p class="note">Note che non partono: alzala. Note che partono da sole: abbassala.</p>
+        <label class="check"><input type="checkbox" id="mic"> Conferma il tocco col microfono</label>
+        <select id="micSel" hidden></select>
+        <p class="note">Serve un microfono appoggiato al tavolo. Sente il colpo del dito e scarta i gesti a mezz’aria.</p>
+        <label class="range">Ritardo <input type="range" id="lat" min="0" max="400" step="10" value="120"><output id="latOut"></output></label>
+        <p class="note">Usato solo per il voto in «A tempo». Se a fine brano risulti sempre in ritardo, alzalo di quei millisecondi.</p>
+        <label class="check"><input type="checkbox" id="sustain"> Pedale di risonanza (anche barra spaziatrice)</label>
+      </details>
+      <p id="perf" class="note"></p>
+    </div>
+  </aside>
+</main>
+<div id="bar"><button id="go2" class="primary">Inizia</button><button id="listen2">Ascolta</button><button id="menu">Menu</button></div>
+<section id="music"><div id="score"></div><p id="result" role="status"></p></section>
+<section id="keys" aria-label="Tastiera sullo schermo"></section>
+<footer>Suoni: Salamander Grand Piano di Alexander Holm, CC BY 3.0, accorciati e convertiti in mono. Riconoscimento mani: MediaPipe, Apache 2.0. Le immagini restano su questo computer.</footer>
+<div id="sheets"></div>
+<!--DATA--><script>/*JS*/</script></body></html>
