@@ -189,7 +189,7 @@ function recalibrate() {
   if (!S.cal) msg = 'I punti sono allineati tra loro: spostali sugli angoli.';
   else if (S.cal.mirrored) msg = 'I punti sono invertiti. Se le lettere sono al posto giusto, premi «Specchia» al passo 2.';
   else if (S.cal.elevation > 72) msg = `Telecamera troppo a picco (${Math.round(S.cal.elevation)}°): da lì non vede le dita scendere. Allontanala o abbassala.`;
-  else if (S.cal.elevation < 25) msg = `Telecamera troppo bassa (${Math.round(S.cal.elevation)}°): le dita si coprono tra loro. Alzala.`;
+  else if (S.cal.elevation < 35) msg = `Telecamera troppo bassa (${Math.round(S.cal.elevation)}°): le dita si coprono tra loro. Alzala.`;
   else { bad = false; msg = `Inclinazione buona: ${Math.round(S.cal.elevation)}°.`; }
   el.textContent = msg; el.className = 'info' + (bad ? ' bad' : '');
   det.setGeometry(S.cal && !S.cal.mirrored ? S.cal : null, S.layout);
