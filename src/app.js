@@ -53,7 +53,7 @@ function paintPc() { if (S.source === 'pc' && S.tab === 'play') $('pcview').inne
 function relabel() {
   S.letters = S.source === 'pc' ? new Map(S.layout.keys.filter(k => MIDI_KEY.has(k.midi)).map(k => [k.midi, kb.label(MIDI_KEY.get(k.midi))])) : null;
   const how = { rilevata: 'Tastiera rilevata', salvata: 'Tastiera', ipotesi: 'Tastiera (da confermare: premi qualche tasto)' }[kb.source];
-  $('pcinfo').textContent = `${how}: ${kb.name}, ${kb.iso ? 'Invio alto su due file' : 'Invio su una fila'}. Fila bassa per la sinistra, fila alta per la destra.` + (S.most > 2 ? ` Tasti sentiti insieme finora: ${S.most}.` : '');
+  $('pcinfo').textContent = `${how}: ${kb.name}, ${kb.iso ? 'Invio alto su due file' : 'Invio su una fila'}. Mano sinistra da ${kb.label('KeyQ')} a ${kb.label('KeyT')}, mano destra da ${kb.label('KeyY')} in poi.` + (S.most > 2 ? ` Tasti sentiti insieme finora: ${S.most}.` : '');
   paintKeys();
 }
 kb.detect().then(relabel); navigator.keyboard?.addEventListener?.('layoutchange', () => kb.detect().then(relabel));

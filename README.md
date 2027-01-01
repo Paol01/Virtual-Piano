@@ -3,7 +3,7 @@
 Una tastiera di carta a grandezza reale, il telefono che guarda le dita, il suono in cuffia.
 
 ## Con la tastiera del computer
-Scegli «Tastiera del computer» in alto. La fila bassa (Z, X, C...) è la mano sinistra dal Do sotto il Do centrale, la fila alta (Q, W, E...) è la destra dal Do centrale. I tasti neri sono nella fila sopra, la barra spaziatrice è il pedale. Con Chrome ed Edge le lettere seguono la disposizione impostata in Windows.
+Scegli «Tastiera del computer» in alto. Le mani stanno affiancate come quando scrivi: la sinistra su Q W E R T (dal Do sotto il Do centrale), la destra da Y in poi (dal Do centrale). F, G e H sono le tre note tra le due mani. I tasti neri sono nella fila dei numeri, la barra spaziatrice è il pedale. Con Chrome ed Edge le lettere seguono la disposizione impostata in Windows.
 Insegna note, ritmo e dita, ma non le distanze di un piano vero: per quelle c'è la tastiera di carta.
 
 ## Tutto dal telefono
