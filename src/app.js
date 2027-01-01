@@ -3,7 +3,7 @@ import { makeLayout, calibrate, TouchDetector, TIPS } from './core.js';
 import { LESSONS, compile, WaitRun, TimedRun } from './lessons.js';
 import { Piano, listenTaps } from './audio.js';
 import { ComputerKeyboard, KEY_MIDI, MIDI_KEY, drawKeyboard } from './keyboard.js';
-import { sheets, screenKeys, score, beatX } from './draw.js';
+import { sheets, screenKeys, score, beatX, NOTE_X } from './draw.js';
 
 const $ = id => document.getElementById(id), data = id => $(id).textContent;
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('pds.' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('pds.' + k, JSON.stringify(v)); } catch { } } };
@@ -275,11 +275,28 @@ function loadLesson() {
 function setPiece() {
   const l = lesson(), h = $('hands').value, p = compile(l);
   S.piece = h === 'both' ? p : { ...compile({ right: h === 'R' ? l.right : '', left: h === 'L' ? l.left : '' }), beats: p.beats };
-  S.marks = []; S.next = new Map(); paintScore(); paintKeys();
+  S.marks = []; S.next = new Map(); rewind(); paintScore(); paintKeys();
 }
-function paintScore() { $('score').innerHTML = S.mode === 'free' ? '' : score(S.piece, S.marks); }
+function paintScore() { $('score').innerHTML = S.mode === 'free' ? '' : score(S.piece, S.marks); place(head); }
+// La barra rossa. Quando lo spartito scorre resta ferma nel punto di lettura e si muove solo la musica.
+let head = null, glide = 0;
+function place(x) {
+  head = x; const box = $('score'), bar = $('cursor'); if (!bar || x === null) return;
+  const k = (box.firstElementChild.clientHeight || 200) / 200, eye = box.clientWidth * 0.35, want = x * k - eye;
+  box.scrollLeft = want;
+  // il browser arrotonda lo scorrimento al pixel: la barra segue il valore vero, altrimenti trema
+  bar.setAttribute('x', (want > 0 && want < box.scrollWidth - box.clientWidth ? (box.scrollLeft + eye) / k : x) - 1.5);
+}
+function rewind() { cancelAnimationFrame(glide); glide = 0; head = null; $('score').scrollLeft = 0; }
+/** Scivola fino al battito; se arriva un'altra nota a metà strada prosegue verso quella nuova. */
+function follow(b) {
+  const to = beatX(b) + NOTE_X; cancelAnimationFrame(glide);
+  if (head === null || matchMedia('(prefers-reduced-motion: reduce)').matches) return place(to);
+  let last = performance.now();
+  const move = now => { const d = to - head, dt = Math.max(0, now - last); last = now; if (Math.abs(d) < 0.3) return place(to); place(head + d * (1 - Math.exp(-dt / 80))); glide = requestAnimationFrame(move); };
+  glide = requestAnimationFrame(move);
+}
 function cue(step) { S.next = new Map((step?.notes || []).map(n => [n.midi, { finger: n.finger, hand: n.hand }])); }
-function follow(b) { const x = beatX(b), box = $('score'), k = (box.firstElementChild?.clientHeight || 200) / 200; box.scrollTo({ left: x * k - box.clientWidth * 0.35, behavior: 'smooth' }); $('cursor')?.setAttribute('x', x - 4); }
 function stop() {
   if (S.run?.timer) cancelAnimationFrame(S.run.timer);
   if (S.run?.kind === 'listen') for (const m of [...S.on.keys()]) noteOff(m, 'demo');
@@ -306,7 +323,7 @@ function runClock(kind) {
   const ms = 60000 / $('bpm').value, lead = kind === 'tempo' ? 4 : 0, start = performance.now() + 150 + lead * ms;
   const run = S.run = { kind, start, ms, r: new TimedRun(S.piece, +$('bpm').value, S.source === 'pc' ? 15 : +$('lat').value) };
   let beat = -lead - 1, i = 0; const offs = [];
-  const tick = () => {
+  const tick = (now = performance.now()) => {
     if (S.run !== run) return;
     const t = performance.now() - start, b = t / ms;
     if (kind === 'tempo' && Math.floor(b) > beat && b < S.piece.beats) { beat = Math.floor(b); piano.click(((beat % 4) + 4) % 4 === 0); if (beat < 0) $('result').textContent = 'Preparati: ' + (beat + 5); else if (beat === 0) $('result').textContent = ''; }
@@ -316,7 +333,7 @@ function runClock(kind) {
       if (kind === 'listen') for (const n of step.notes) { noteOn(n.midi, 0.6, 'demo'); offs.push([n.beat + n.dur * 0.92, n.midi]); }
     }
     if (kind === 'listen') for (const o of offs) if (o[1] && b >= o[0]) { noteOff(o[1], 'demo'); o[1] = 0; }
-    if (Math.floor(b * 4) !== run.q) { run.q = Math.floor(b * 4); follow(Math.max(0, b)); } else $('cursor')?.setAttribute('x', beatX(Math.max(0, b)) - 4);
+    place(beatX(Math.min(S.piece.beats, Math.max(0, (now - start) / ms))) + NOTE_X);
     if (b > S.piece.beats + 0.6) {
       if (kind === 'listen') return stop();
       const q = run.r.result; S.marks = run.r.state.map(x => x ? 'ok' : 'bad'); paintScore();
@@ -332,7 +349,7 @@ function judge(midi) {
     const a = run.r.press(midi); if (a === 'wrong') { $('result').textContent = 'Nota diversa: cerca il tasto colorato.'; return; }
     $('result').textContent = '';
     if (a === 'next') { showStep(); if (run.r.done) finish(run.r.score, `Arrivato in fondo con ${run.r.errors} ${run.r.errors === 1 ? 'nota sbagliata' : 'note sbagliate'}.` + (run.r.score >= 80 ? ' Ora prova «A tempo».' : ' Rifallo una volta, più piano.')); }
-  } else if (run.r.press(midi, performance.now() - run.start)) { S.marks = run.r.state.map(x => x ? 'ok' : null); const x = $('cursor').getAttribute('x'); paintScore(); $('cursor').setAttribute('x', x); }
+  } else if (run.r.press(midi, performance.now() - run.start)) { S.marks = run.r.state.map(x => x ? 'ok' : null); paintScore(); }
 }
 
 // ---------- interfaccia ----------

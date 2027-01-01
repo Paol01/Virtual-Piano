@@ -36,17 +36,19 @@ export function screenKeys(layout, state, H = 78) {
 
 // ---------- pentagramma ----------
 const STEP = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
-const X = 92, BEAT = 46, HALF = 5;
-export const beatX = b => X + b * BEAT + Math.floor(b / 4) * 16;
+const X = 92, BEAT = 72, HALF = 5;
+/** Passo sempre uguale, anche a cavallo delle battute: così la barra scorre senza salti. */
+export const beatX = b => X + b * BEAT;
+export const NOTE_X = 12; // centro della nota rispetto al suo battito
 export function score(piece, marks) {
   const bars = piece.beats / 4, W = beatX(piece.beats) + 10, top = { R: 42, L: 128 }, s = [];
   for (const h of ['R', 'L']) for (let i = 0; i < 5; i++) s.push(`<path d="M12 ${top[h] + i * 10}H${W}" stroke="#9b8a95"/>`);
   s.push(`<path d="M12 ${top.R}V${top.L + 40}" stroke="#26101f" stroke-width="2"/>`);
   s.push(`<g font-family="'Segoe UI Symbol','Noto Music','Noto Sans Symbols2',serif"><text x="18" y="${top.R + 36}" font-size="44">𝄞</text><text x="18" y="${top.L + 31}" font-size="36">𝄢</text></g>`);
   for (const h of ['R', 'L']) s.push(`<g font-size="23" font-weight="700" font-family="Georgia,serif"><text x="60" y="${top[h] + 18}">4</text><text x="60" y="${top[h] + 38}">4</text></g>`);
-  for (let b = 1; b <= bars; b++) { const x = beatX(b * 4) - 20 + (b === bars ? 20 : 0); s.push(`<path d="M${x} ${top.R}V${top.L + 40}" stroke="#26101f" stroke-width="${b === bars ? 3 : 1}"/>`); }
+  for (let b = 1; b <= bars; b++) { const x = beatX(b * 4) - (b === bars ? 0 : 9); s.push(`<path d="M${x} ${top.R}V${top.L + 40}" stroke="#26101f" stroke-width="${b === bars ? 3 : 1}"/>`); }
   piece.notes.forEach((n, i) => {
-    const pos = STEP[n.name[0]] + 7 * +n.name.at(-1), x = beatX(n.beat) + 8, t = top[n.hand];
+    const pos = STEP[n.name[0]] + 7 * +n.name.at(-1), x = beatX(n.beat) + NOTE_X, t = top[n.hand];
     const y = n.hand === 'R' ? t + 40 - (pos - 30) * HALF : t + 40 - (pos - 18) * HALF; // riga bassa: Mi4 / Sol2
     const c = { ok: '#1b8a63', bad: '#d1304b' }[marks[i]] || '#26101f';
     for (let ly = t + 50; ly <= y; ly += 10) s.push(`<path d="M${x - 11} ${ly}h22" stroke="#26101f"/>`);
@@ -56,7 +58,7 @@ export function score(piece, marks) {
     const upStem = y > t + 20;
     if (n.dur < 4) { const sx = upStem ? x + 5.6 : x - 5.6, ey = upStem ? y - 32 : y + 32; s.push(`<path d="M${sx} ${y}V${ey}${n.dur < 1 ? (upStem ? 'q2 8 8 12' : 'q2 -8 8 -12') : ''}" stroke="${c}" stroke-width="1.6" fill="none"/>`); }
     if (n.dur === 1.5 || n.dur === 3) s.push(`<circle cx="${x + 11}" cy="${y - 2}" r="2" fill="${c}"/>`);
-    if (n.name[1] === '#') s.push(`<text x="${x - 20}" y="${y + 6}" font-size="18" fill="${c}">♯</text>`);
+    if (n.name[1] === '#') s.push(`<text x="${x - 18}" y="${y + 6}" font-size="17" fill="${c}">♯</text>`);
     const chord = piece.notes.filter(m => m.beat === n.beat && m.hand === n.hand), k = chord.indexOf(n);
     s.push(`<text x="${x}" y="${n.hand === 'R' ? 12 + (chord.length - 1 - k) * 11 - (chord.length > 1 ? 2 : 0) : 190}" font-size="13" font-weight="700" text-anchor="middle" fill="${n.hand === 'R' ? '#8a5a00' : '#0b6a8c'}">${n.finger}</text>`);
   });
